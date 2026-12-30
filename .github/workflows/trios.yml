@@ -1,0 +1,50 @@
+name: Trios da Arena
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '37 9 * * *'
+
+permissions: {}
+concurrency:
+  group: arena-trios
+  cancel-in-progress: false
+jobs:
+  aggregate:
+    if: github.repository == 'brunogggggl-dot/arena-trios' && github.event.repository.private == false && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Testar contagens e processar a temporada
+        run: |
+          runtime="$(command -v node)"
+          for tool in "$RUNNER_TOOL_CACHE"/node/24.*/x64/bin/node; do
+            if [[ -x "$tool" ]]; then runtime="$tool"; fi
+          done
+          "$runtime" --version
+          "$runtime" --test tests.cjs
+          "$runtime" ranked.cjs
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+          retention-days: 1
+  publish:
+    needs: aggregate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publicar estatísticas agregadas
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
